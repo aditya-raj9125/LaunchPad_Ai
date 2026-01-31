@@ -208,3 +208,138 @@ export interface ProfileUpdateRequest {
   user_id: string;
   updates: Partial<BusinessProfile>;
 }
+
+// ============================================
+// DOCUMENT INTELLIGENCE SYSTEM TYPES
+// ============================================
+
+// Supported document types for classification
+export enum DocumentType {
+  AADHAAR_CARD = 'Aadhaar Card',
+  PAN_CARD = 'PAN Card',
+  PASSPORT = 'Passport',
+  VOTER_ID = 'Voter ID',
+  DRIVING_LICENSE = 'Driving License',
+  BANK_STATEMENT = 'Bank Statement',
+  CANCELLED_CHEQUE = 'Cancelled Cheque',
+  RENT_AGREEMENT = 'Rent Agreement',
+  ELECTRICITY_BILL = 'Electricity Bill',
+  PROPERTY_TAX_RECEIPT = 'Property Tax Receipt',
+  GST_CERTIFICATE = 'GST Certificate',
+  FSSAI_LICENSE = 'FSSAI License',
+  SHOP_ACT_LICENSE = 'Shop & Establishment License',
+  TRADE_LICENSE = 'Trade License',
+  FIRE_NOC = 'Fire Safety NOC',
+  PARTNERSHIP_DEED = 'Partnership Deed',
+  MOA_AOA = 'MOA/AOA',
+  CERTIFICATE_OF_INCORPORATION = 'Certificate of Incorporation',
+  BOARD_RESOLUTION = 'Board Resolution',
+  PHOTOGRAPH = 'Photograph',
+  UNKNOWN = 'Unknown Document'
+}
+
+// OCR Extraction Result
+export interface OCRExtractionResult {
+  rawText: string;
+  confidence: number;
+  pages: number;
+  language?: string;
+  processingTime?: number;
+  error?: string;
+}
+
+// Document Classification Result
+export interface DocumentClassificationResult {
+  documentType: DocumentType;
+  confidence: number;
+  matchedPatterns: string[];
+  suggestedAlternatives?: DocumentType[];
+  requiresUserConfirmation: boolean;
+}
+
+// Document-Compliance Mapping
+export interface DocumentComplianceMapping {
+  document: DocumentType;
+  usedFor: string[];
+  notUsedFor: string[];
+  category: 'identity' | 'address' | 'business' | 'financial' | 'license' | 'other';
+  description: string;
+}
+
+// Document Explanation
+export interface DocumentExplanation {
+  documentType: DocumentType;
+  whatItIs: string;
+  primaryUse: string;
+  complianceRelevance: string[];
+  tips: string[];
+  disclaimer: string;
+}
+
+// Uploaded Document Record
+export interface UploadedDocument {
+  id: string;
+  userId: string;
+  sessionId: string;
+  originalFileName: string;
+  originalFileUrl: string;
+  mimeType: string;
+  fileSize: number;
+  extractedText: string;
+  documentType: DocumentType;
+  classification: DocumentClassificationResult;
+  complianceMapping?: DocumentComplianceMapping;
+  uploadedAt: Date;
+  processedAt?: Date;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  error?: string;
+}
+
+// Document Query Context
+export interface DocumentQueryContext {
+  userId: string;
+  sessionId: string;
+  businessProfile?: BusinessProfile;
+  uploadedDocuments: UploadedDocument[];
+  chatHistory: Message[];
+  requiredCompliances?: ComplianceResult[];
+  currentQuery: string;
+}
+
+// Document Sub-Agent Response
+export interface DocumentAgentResponse {
+  success: boolean;
+  documentId?: string;
+  documentType?: DocumentType;
+  classification?: DocumentClassificationResult;
+  complianceMapping?: DocumentComplianceMapping;
+  explanation?: string;
+  missingDocuments?: string[];
+  suggestions?: string[];
+  disclaimer: string;
+  error?: string;
+}
+
+// Document Processing Pipeline Result
+export interface DocumentProcessingResult {
+  extraction: OCRExtractionResult;
+  classification: DocumentClassificationResult;
+  complianceMapping: DocumentComplianceMapping;
+  explanation: DocumentExplanation;
+}
+
+// Document Q&A Request
+export interface DocumentQARequest {
+  question: string;
+  documentId?: string;
+  context: DocumentQueryContext;
+}
+
+// Document Q&A Response
+export interface DocumentQAResponse {
+  answer: string;
+  relevantDocuments: UploadedDocument[];
+  compliancesAffected: string[];
+  confidence: number;
+  disclaimer: string;
+}

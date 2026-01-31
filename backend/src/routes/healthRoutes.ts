@@ -24,7 +24,7 @@ router.get(
       uptime: process.uptime(),
       services: {
         api: 'healthy',
-        grok_llm: llmHealth.grok ? 'healthy' : 'unhealthy',
+        groq_llm: llmHealth.groq ? 'healthy' : 'unhealthy',
         ollama_llm: llmHealth.ollama ? 'healthy' : 'unhealthy',
         rule_engine: 'healthy' // Rule engine is always available if server starts
       },
@@ -32,7 +32,7 @@ router.get(
     };
 
     // Determine overall status
-    const hasLLM = llmHealth.grok || llmHealth.ollama;
+    const hasLLM = llmHealth.groq || llmHealth.ollama;
     
     if (!hasLLM) {
       healthStatus.status = 'degraded';
@@ -63,9 +63,9 @@ router.get(
         memory_usage: process.memoryUsage(),
         env: process.env.NODE_ENV,
         llm_providers: {
-          grok: {
-            available: llmHealth.grok,
-            url: process.env.GROK_API_URL || 'not configured'
+          groq: {
+            available: llmHealth.groq,
+            url: process.env.GROQ_API_URL || 'https://api.groq.com/openai/v1'
           },
           ollama: {
             available: llmHealth.ollama,

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import AuthProvider from '@/components/AuthProvider'
 import { ThemeProvider } from '@/components/ThemeProvider'
+import { TranslationProvider } from '@/hooks/useTranslation'
 
 export const metadata: Metadata = {
   title: 'LaunchPad - Business Launch Copilot for MSMEs',
@@ -17,7 +18,9 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased bg-white dark:bg-gray-900 transition-colors duration-300">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <TranslationProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </TranslationProvider>
         </ThemeProvider>
       </body>
     </html>

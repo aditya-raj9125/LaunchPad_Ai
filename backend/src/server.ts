@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import fileUpload from 'express-fileupload';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -35,14 +34,8 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// File upload middleware
-app.use(fileUpload({
-  limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE || '10485760') },
-  abortOnLimit: true,
-  createParentPath: true,
-  useTempFiles: true,
-  tempFileDir: '/tmp/'
-}));
+// Note: File uploads are handled by multer in documentRoutes.ts
+// Do not add express-fileupload here as it conflicts with multer
 
 // Logging
 if (process.env.NODE_ENV === 'development') {

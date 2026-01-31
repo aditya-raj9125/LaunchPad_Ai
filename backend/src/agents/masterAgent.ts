@@ -26,7 +26,7 @@ Available Intents:
 - PROFILE_UPDATE: User wants to update their business information
 - COMPLIANCE_QUERY: User has questions about specific compliances (GST, FSSAI, etc.)
 - DOCUMENT_UPLOAD: User is uploading or asking about documents
-- DOCUMENT_QUERY: User has questions about what documents they need
+- DOCUMENT_QUERY: User has questions about what documents they need, missing documents, or document identification
 - PLATFORM_QUERY: User asks about onboarding to Swiggy, Zomato, Amazon, etc.
 - COST_QUERY: User wants to know about costs and fees
 - TIMELINE_QUERY: User wants to know timelines and planning
@@ -43,7 +43,13 @@ Available Worker Agents:
 - TIMELINE_PLANNER: For creating week-by-week implementation plans
 - PLATFORM_ONBOARDING: For platform-specific onboarding guidance
 - COST_RISK: For cost calculations and risk analysis
-- DOCUMENT: For document identification and mapping to compliances
+- DOCUMENT: For ALL document-related queries including:
+  * Document uploads and identification
+  * "Is this Aadhaar/PAN/etc?"
+  * "Can this document be used for FSSAI/GST?"
+  * "Which documents do I need?"
+  * "Which documents am I missing?"
+  * Document-to-compliance mapping
 - NOTIFICATION: For scheduling reminders and notifications
 
 You must respond ONLY with valid JSON in this format:
@@ -57,6 +63,7 @@ You must respond ONLY with valid JSON in this format:
 CRITICAL RULES:
 - NEVER make legal or compliance decisions
 - ALWAYS consider full conversation history
+- Route ALL document-related questions to DOCUMENT agent
 - If user's first message, classify as GREETING
 - Be precise with intent classification
 - Provide clear reasoning for agent selection`;
@@ -200,6 +207,26 @@ To get started, tell me about your business idea or what you need help with!`;
     const lowerMessage = message.toLowerCase().trim();
     
     return greetingWords.some(word => lowerMessage.startsWith(word)) && lowerMessage.length < 50;
+  }
+
+  /**
+   * Check if message is document-related
+   * This helps with quick routing before LLM classification
+   */
+  isDocumentRelated(message: string): boolean {
+    const documentKeywords = [
+      'document', 'upload', 'aadhaar', 'aadhar', 'pan card', 'pan',
+      'passport', 'voter id', 'driving license', 'licence',
+      'bank statement', 'cancelled cheque', 'rent agreement',
+      'electricity bill', 'gst certificate', 'fssai license',
+      'trade license', 'shop act', 'fire noc',
+      'is this', 'what is this document', 'identify this',
+      'which document', 'what documents', 'missing document',
+      'can this be used', 'accepted for', 'valid for'
+    ];
+    
+    const lowerMessage = message.toLowerCase();
+    return documentKeywords.some(keyword => lowerMessage.includes(keyword));
   }
 }
 
