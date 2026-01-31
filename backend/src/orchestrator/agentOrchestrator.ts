@@ -1,4 +1,5 @@
 import { AgentType, Intent, ChatContext, AgentResponse, Message } from '../types';
+import { ArtifactType } from '../types/dashboard';
 import {
   masterAgent,
   discoveryAgent,
@@ -11,6 +12,7 @@ import {
   documentAgent,
   notificationAgent
 } from '../agents';
+import dashboardSyncAgent from '../agents/dashboardSyncAgent';
 import { sessionRepo, messageRepo, businessProfileRepo } from '../database/repositories';
 import logger from '../utils/logger';
 
@@ -266,7 +268,7 @@ class AgentOrchestrator {
   private async saveAssistantMessage(state: AgentState): Promise<void> {
     try {
       if (state.response) {
-        await messageRepo.createMessage({
+        const message = await messageRepo.createMessage({
           session_id: state.sessionId,
           role: 'assistant',
           content: state.response.message,
@@ -274,9 +276,78 @@ class AgentOrchestrator {
           intent: state.response.intent,
           metadata: state.response.metadata || {}
         });
+
+        // Store artifact if agent returned structured data
+        await this.storeArtifactFromResponse(state, message.id);
       }
     } catch (error: any) {
       logger.error('Failed to save assistant message', { error: error.message });
+    }
+  }
+
+  /**
+   * Detect and store artifacts from agent responses
+   * This enables dashboard sync to aggregate meaningful data
+   */
+  private async storeArtifactFromResponse(state: AgentState, messageId: string): Promise<void> {
+    try {
+      if (!state.response?.metadata) return;
+
+      const metadata = state.response.metadata;
+      const agent = state.selectedAgent;
+
+      // Map agents to artifact types
+      const artifactMappings: { agent: AgentType; metadataKey: string; artifactType: ArtifactType }[] = [
+        { agent: AgentType.TIMELINE_PLANNER, metadataKey: 'timeline', artifactType: 'timeline' },
+        { agent: AgentType.TIMELINE_PLANNER, metadataKey: 'timelinePlan', artifactType: 'timeline' },
+        { agent: AgentType.DOCUMENT, metadataKey: 'documents', artifactType: 'documents' },
+        { agent: AgentType.DOCUMENT, metadataKey: 'documentAnalysis', artifactType: 'documents' },
+        { agent: AgentType.DOCUMENT, metadataKey: 'missingDocuments', artifactType: 'documents' },
+        { agent: AgentType.RULE_ENGINE_INTERFACE, metadataKey: 'compliances', artifactType: 'compliance' },
+        { agent: AgentType.COMPLIANCE_EXPLAINER, metadataKey: 'complianceExplanation', artifactType: 'compliance' },
+        { agent: AgentType.COST_RISK, metadataKey: 'costEstimate', artifactType: 'cost_estimate' },
+        { agent: AgentType.COST_RISK, metadataKey: 'riskAnalysis', artifactType: 'risk_assessment' },
+        { agent: AgentType.PLATFORM_ONBOARDING, metadataKey: 'platformRequirements', artifactType: 'platform_onboarding' },
+        { agent: AgentType.PLATFORM_ONBOARDING, metadataKey: 'onboardingSteps', artifactType: 'platform_onboarding' },
+        { agent: AgentType.PROFILE_BUILDER, metadataKey: 'profileUpdate', artifactType: 'business_profile' },
+        { agent: AgentType.DISCOVERY, metadataKey: 'businessInsights', artifactType: 'business_profile' },
+      ];
+
+      // Check for matching artifacts
+      for (const mapping of artifactMappings) {
+        if (agent === mapping.agent && metadata[mapping.metadataKey]) {
+          await dashboardSyncAgent.storeArtifact({
+            userId: state.userId,
+            sessionId: state.sessionId,
+            type: mapping.artifactType,
+            data: metadata[mapping.metadataKey],
+            agentSource: agent,
+            messageId
+          });
+
+          logger.info('Artifact stored for dashboard', {
+            userId: state.userId,
+            type: mapping.artifactType,
+            agent
+          });
+        }
+      }
+
+      // Also store decisions if detected
+      if (metadata.decision || metadata.userDecision || metadata.selectedOption) {
+        await dashboardSyncAgent.storeArtifact({
+          userId: state.userId,
+          sessionId: state.sessionId,
+          type: 'decision',
+          data: metadata.decision || metadata.userDecision || metadata.selectedOption,
+          agentSource: agent || AgentType.MASTER,
+          messageId
+        });
+      }
+
+    } catch (error: any) {
+      // Don't fail message save if artifact storage fails
+      logger.warn('Failed to store artifact', { error: error.message });
     }
   }
 

@@ -151,7 +151,9 @@ Would you like to set up more reminders or customize notification preferences?`;
     message += `**🔔 Notification Settings:**\n`;
     message += `- Email reminders: ✅ Enabled\n`;
     message += `- SMS alerts: ⚠️ Not configured\n`;
-    message += `- Push notifications: ✅ Enabled\n\n`;
+    message += `- Push notifications: ✅ Enabled\n`;
+    message += `- Google Calendar: 📅 Available (login required)\n`;
+    message += `- Google Tasks: ✅ Available (login required)\n\n`;
 
     message += `Would you like me to set up reminders for any specific deadline?`;
 
@@ -185,11 +187,17 @@ I can help you stay on top of your compliance deadlines!
 - Say "Show my upcoming deadlines"
 - Say "Set up monthly reminders"
 
-**Integration Options (Production):**
-- Email notifications
-- SMS alerts
-- WhatsApp messages
-- Calendar integration
+**Integration Options:**
+- 📧 Email notifications
+- 📱 SMS alerts
+- 💬 WhatsApp messages
+- 📅 **Google Calendar** - Sync timelines & deadlines as events
+- ✅ **Google Tasks** - Add compliance items to your task list
+
+**Google Sync (Logged-in Users):**
+When you request a timeline, compliance list, or document checklist, I can automatically sync them to your Google Calendar and Tasks with reminders:
+- 🔔 1 day before deadline
+- ⏰ 1 hour before deadline
 
 What would you like me to help you with?`;
 
@@ -203,8 +211,7 @@ What would you like me to help you with?`;
 
   /**
    * Mock: Get scheduled notifications for a user
-   */
-  getScheduledNotifications(userId: string) {
+   */  getScheduledNotifications(userId: string) {
     return this.mockScheduledNotifications.filter(n => n.userId === userId && n.status === 'scheduled');
   }
 }

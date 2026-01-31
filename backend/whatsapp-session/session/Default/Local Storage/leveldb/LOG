@@ -1,0 +1,6 @@
+2026/01/31-08:29:08.385 25ac Reusing MANIFEST D:\Projects\ChatBot\backend\whatsapp-session\session\Default\Local Storage\leveldb/MANIFEST-000001
+2026/01/31-08:29:08.392 25ac Recovering log #3
+2026/01/31-08:29:08.395 25ac Reusing old log D:\Projects\ChatBot\backend\whatsapp-session\session\Default\Local Storage\leveldb/000003.log 
+2026/01/31-08:31:09.506 25ac Level-0 table #5: started
+2026/01/31-08:31:09.516 25ac Level-0 table #5: 28200 bytes OK
+2026/01/31-08:31:09.520 25ac Delete type=0 #3

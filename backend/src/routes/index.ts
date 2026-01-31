@@ -8,6 +8,7 @@ import userRoutes from './userRoutes';
 import healthRoutes from './healthRoutes';
 import debugRoutes from './debugRoutes';
 import translateRoutes from './translateRoutes';
+import dashboardRoutes from './dashboardRoutes';
 
 const router = Router();
 
@@ -20,6 +21,7 @@ router.use('/platforms', platformRoutes);
 router.use('/users', userRoutes);
 router.use('/health', healthRoutes);
 router.use('/translate', translateRoutes);
+router.use('/dashboard', dashboardRoutes);
 
 // Debug routes (only in development)
 if (process.env.NODE_ENV === 'development') {

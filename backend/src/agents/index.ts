@@ -16,3 +16,10 @@ export { default as ocrExtractionAgent } from './ocrExtractionAgent';
 export { default as documentClassifierAgent } from './documentClassifierAgent';
 export { default as documentComplianceMapperAgent } from './documentComplianceMapperAgent';
 export { default as documentExplainerAgent } from './documentExplainerAgent';
+
+// Google Calendar/Tasks Sync Agents
+export { default as taskSchedulerAgent } from './taskSchedulerAgent';
+export { default as googleIntegrationAgent } from './googleIntegrationAgent';
+
+// Dashboard Sync Agent (NEW)
+export { default as dashboardSyncAgent } from './dashboardSyncAgent';

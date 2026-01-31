@@ -98,6 +98,14 @@ OLLAMA_BASE_URL=http://localhost:11434  # Fallback
 # Server
 PORT=5000
 NODE_ENV=development
+
+# Google OAuth (for Calendar/Tasks sync)
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_REDIRECT_URI=http://localhost:5000/api/google/auth/callback
+
+# Frontend URL (for OAuth redirects)
+FRONTEND_URL=http://localhost:3000
 ```
 
 ### 3. Set Up Database
@@ -149,9 +157,68 @@ npm start
 - `GET /api/platforms/:name` - Get platform details
 - `GET /api/platforms/:name/eligibility` - Check eligibility
 
+### Google Calendar/Tasks Sync (NEW)
+- `GET /api/google/auth/url` - Get Google OAuth authorization URL
+- `GET /api/google/auth/callback` - OAuth callback (automatic)
+- `GET /api/google/status` - Check Google connection status
+- `POST /api/google/disconnect` - Disconnect Google account
+- `GET /api/google/sync/records` - Get user's sync records
+- `GET /api/google/preferences` - Get sync preferences
+- `PUT /api/google/preferences` - Update sync preferences
+- `DELETE /api/google/sync/records/:recordId` - Delete sync record
+
 ### Health
 - `GET /api/health` - Health check
 - `GET /api/health/detailed` - Detailed health status
+
+## 📅 Google Calendar & Tasks Sync Feature
+
+The chatbot can sync timelines, compliance lists, and document checklists to Google Calendar and Google Tasks.
+
+### How It Works
+
+1. **Trigger Conditions**: When user asks for timeline, compliance list, document list, or status
+2. **Consent Flow**: After displaying results, user is asked for consent to sync
+3. **Login Required**: Sync only available for authenticated users
+4. **Google OAuth**: User connects their Google account (one-time)
+5. **Sync Options**: Calendar events, Tasks, or both
+6. **Reminders**: Default 1 day and 1 hour before deadlines
+
+### Example Flow
+
+```
+User: "Give me a timeline for my food business"
+
+Bot: [Shows timeline with weeks and tasks]
+     
+     📅 Would you like me to add these as tasks and reminders to your Google Calendar or Google Tasks?
+     
+     Choose an option:
+     - "Yes, sync to Google Calendar"
+     - "Yes, sync to Google Tasks"  
+     - "Yes, sync to both"
+     - "No, skip"
+
+User: "Yes, sync to both"
+
+Bot: ✅ Sync Completed Successfully!
+     - 5 events added to Google Calendar
+     - 5 tasks added to Google Tasks
+     - Reminders set for 1 day and 1 hour before each deadline
+```
+
+### Setup Google OAuth
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a project and enable Calendar API and Tasks API
+3. Create OAuth 2.0 credentials
+4. Add redirect URI: `http://localhost:5000/api/google/auth/callback`
+5. Add credentials to `.env`:
+   ```env
+   GOOGLE_CLIENT_ID=your_client_id
+   GOOGLE_CLIENT_SECRET=your_client_secret
+   GOOGLE_REDIRECT_URI=http://localhost:5000/api/google/auth/callback
+   ```
 
 ## 📝 Example Usage
 

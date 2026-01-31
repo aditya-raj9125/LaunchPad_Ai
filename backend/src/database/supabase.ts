@@ -102,12 +102,53 @@ CREATE TABLE IF NOT EXISTS compliance_results (
   updated_at TIMESTAMP DEFAULT NOW()
 );
 
+-- ============================================
+-- DASHBOARD SYSTEM TABLES
+-- ============================================
+
+-- Chat Artifacts table (stores structured data from conversations)
+CREATE TABLE IF NOT EXISTS chat_artifacts (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  session_id UUID REFERENCES sessions(id) ON DELETE CASCADE,
+  type VARCHAR(50) NOT NULL CHECK (type IN ('timeline', 'documents', 'compliance', 'decision', 'business_profile', 'cost_estimate', 'platform_onboarding', 'risk_assessment')),
+  data JSONB NOT NULL,
+  agent_source VARCHAR(100) NOT NULL,
+  message_id UUID REFERENCES messages(id) ON DELETE SET NULL,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Dashboard Snapshots table (versioned snapshots generated on sync)
+CREATE TABLE IF NOT EXISTS dashboard_snapshots (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  snapshot_id VARCHAR(100) NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  business_overview JSONB NOT NULL DEFAULT '{}',
+  timeline JSONB NOT NULL DEFAULT '{}',
+  todos JSONB NOT NULL DEFAULT '{}',
+  documents JSONB NOT NULL DEFAULT '{}',
+  compliance_score JSONB NOT NULL DEFAULT '{}',
+  chat_summary JSONB NOT NULL DEFAULT '{}',
+  risk_heatmap JSONB NOT NULL DEFAULT '{}',
+  generated_at TIMESTAMP DEFAULT NOW(),
+  last_synced_at TIMESTAMP DEFAULT NOW(),
+  artifacts_used UUID[] DEFAULT '{}',
+  changes_since_last_sync JSONB DEFAULT '[]'
+);
+
 -- Create indexes for performance
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_messages_session_id ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_business_profiles_user_id ON business_profiles(user_id);
 CREATE INDEX IF NOT EXISTS idx_documents_user_id ON documents(user_id);
 CREATE INDEX IF NOT EXISTS idx_compliance_results_profile_id ON compliance_results(business_profile_id);
+CREATE INDEX IF NOT EXISTS idx_chat_artifacts_user_id ON chat_artifacts(user_id);
+CREATE INDEX IF NOT EXISTS idx_chat_artifacts_session_id ON chat_artifacts(session_id);
+CREATE INDEX IF NOT EXISTS idx_chat_artifacts_type ON chat_artifacts(type);
+CREATE INDEX IF NOT EXISTS idx_dashboard_snapshots_user_id ON dashboard_snapshots(user_id);
+CREATE INDEX IF NOT EXISTS idx_dashboard_snapshots_generated_at ON dashboard_snapshots(generated_at DESC);
 
 -- Create updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()

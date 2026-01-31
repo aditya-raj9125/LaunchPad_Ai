@@ -1,0 +1,131 @@
+{
+  "id": "43c5a466-765f-4dfe-be79-370152b5c40c",
+  "userId": "guest",
+  "snapshotId": "6848d4d6-476a-4b18-8604-290e2d43ff97",
+  "version": 3,
+  "businessOverview": {
+    "structure": "Not Set",
+    "location": {},
+    "currentPhase": "idea_stage",
+    "targetPlatforms": [],
+    "registrationStatus": "not_started"
+  },
+  "timeline": {
+    "totalWeeks": 0,
+    "currentWeek": 0,
+    "items": [],
+    "parallelTracks": []
+  },
+  "todos": {
+    "items": [],
+    "completedCount": 0,
+    "totalCount": 0,
+    "completionPercentage": 0,
+    "lastUpdated": "2026-01-31T09:23:31.464Z"
+  },
+  "documents": {
+    "required": [],
+    "uploaded": [],
+    "missing": [],
+    "reusable": [],
+    "totalRequired": 0,
+    "totalUploaded": 0,
+    "completionPercentage": 0
+  },
+  "complianceScore": {
+    "score": 40,
+    "grade": "D",
+    "breakdown": {
+      "tasksCompleted": 0,
+      "tasksTotal": 0,
+      "documentsUploaded": 0,
+      "documentsRequired": 0,
+      "mandatoryCompleted": 0,
+      "mandatoryTotal": 0,
+      "riskLevel": "high"
+    },
+    "factors": [
+      {
+        "factor": "Task Completion",
+        "impact": "negative",
+        "points": 0,
+        "description": "0 of 0 tasks completed",
+        "recommendation": "Complete more pending tasks to improve score"
+      },
+      {
+        "factor": "Document Upload",
+        "impact": "positive",
+        "points": 30,
+        "description": "0 of 0 documents uploaded"
+      },
+      {
+        "factor": "Timeline Progress",
+        "impact": "negative",
+        "points": 0,
+        "description": "Week 0 of 0",
+        "recommendation": "Follow the timeline to stay on track"
+      },
+      {
+        "factor": "High Priority Tasks",
+        "impact": "positive",
+        "points": 10,
+        "description": "0 of 0 high priority tasks done"
+      }
+    ],
+    "trend": "stable",
+    "lastCalculated": "2026-01-31T09:23:31.464Z"
+  },
+  "chatSummary": {
+    "overview": "Start a conversation to see your summary here.",
+    "keyDecisions": [],
+    "currentBlockers": [],
+    "nextSteps": [],
+    "importantDates": [],
+    "conversationHighlights": [],
+    "totalMessages": 0,
+    "totalSessions": 0,
+    "generatedAt": "2026-01-31T09:23:31.464Z"
+  },
+  "riskHeatmap": {
+    "overallRisk": "low",
+    "categories": [
+      {
+        "name": "Compliance",
+        "level": "high",
+        "score": 60,
+        "description": "Overall compliance score is 40%"
+      },
+      {
+        "name": "Documentation",
+        "level": "low",
+        "score": 0,
+        "description": "0 documents are missing"
+      },
+      {
+        "name": "Timeline",
+        "level": "low",
+        "score": 0,
+        "description": "0 high-priority tasks not started"
+      }
+    ],
+    "topRisks": [
+      {
+        "id": "risk-low-compliance",
+        "title": "Low Compliance Score",
+        "category": "Compliance",
+        "severity": "high",
+        "likelihood": "likely",
+        "impact": "Business may face penalties or operational delays",
+        "mitigation": "Complete pending compliance tasks as per timeline"
+      }
+    ],
+    "mitigationSuggestions": [
+      "Complete more pending tasks to improve score",
+      "Follow the timeline to stay on track"
+    ]
+  },
+  "generatedAt": "2026-01-31T09:23:31.464Z",
+  "lastSyncedAt": "2026-01-31T09:23:31.464Z",
+  "artifactsUsed": [],
+  "changesSinceLastSync": []
+}

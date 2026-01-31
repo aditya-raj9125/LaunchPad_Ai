@@ -1,5 +1,6 @@
 import ruleEngine from '../utils/ruleEngine';
 import { AgentResponse, AgentType, Intent, ChatContext } from '../types';
+import { StructuredWorkerOutput, TimelineItem } from '../types/google';
 import logger from '../utils/logger';
 
 /**
@@ -9,6 +10,7 @@ import logger from '../utils/logger';
  * - Respect compliance dependencies (e.g., FSSAI before Swiggy)
  * - Provide realistic timelines based on rule data
  * - Break down parallel vs sequential tasks
+ * - Return STRUCTURED JSON output for calendar/task sync
  */
 class TimelinePlannerAgent {
   async process(userMessage: string, context: ChatContext): Promise<AgentResponse> {
@@ -42,6 +44,9 @@ class TimelinePlannerAgent {
       // Generate timeline
       const timeline = ruleEngine.generateTimeline(compliances);
       
+      // Build structured output for sync functionality
+      const structuredOutput = this.buildStructuredOutput(compliances, timeline);
+
       // Build response message
       let message = `📅 **Week-by-Week Implementation Timeline**\n\n`;
       message += `Based on your business profile, here's a recommended timeline to get all compliances in place:\n\n`;
@@ -82,7 +87,9 @@ class TimelinePlannerAgent {
         metadata: {
           total_weeks: totalWeeks,
           total_compliances: compliances.length,
-          timeline
+          timeline,
+          // CRITICAL: Structured output for calendar/task sync
+          structuredOutput
         }
       };
 
@@ -90,6 +97,70 @@ class TimelinePlannerAgent {
       logger.error('Timeline Planner Agent error', { error: error.message });
       throw error;
     }
+  }
+
+  /**
+   * Build structured output for Google Calendar/Tasks sync
+   * This is MANDATORY for the sync feature to work
+   */
+  private buildStructuredOutput(compliances: any[], timeline: any[]): StructuredWorkerOutput {
+    const items: TimelineItem[] = timeline.map((item, index) => {
+      const compliance = compliances.find(c => c.name === item.compliance);
+      
+      return {
+        title: item.compliance,
+        category: this.determineCategory(compliance),
+        estimatedDays: item.week * 7, // Convert weeks to days
+        authority: compliance?.authority || 'Various',
+        documentsRequired: compliance?.documents_required || [],
+        dependencies: compliance?.dependencies || [],
+        description: compliance?.description || `Complete ${item.compliance} registration`,
+        priority: index < 3 ? 'high' : index < 6 ? 'medium' : 'low'
+      };
+    });
+
+    // Calculate total estimated cost if available
+    let totalMinCost = 0;
+    let totalMaxCost = 0;
+    compliances.forEach(c => {
+      if (c.estimated_cost) {
+        totalMinCost += c.estimated_cost.min || 0;
+        totalMaxCost += c.estimated_cost.max || 0;
+      }
+    });
+
+    return {
+      type: 'timeline',
+      items,
+      summary: {
+        totalItems: items.length,
+        totalEstimatedDays: Math.max(...timeline.map(t => t.week)) * 7,
+        totalEstimatedCost: totalMinCost > 0 ? {
+          min: totalMinCost,
+          max: totalMaxCost,
+          currency: 'INR'
+        } : undefined
+      }
+    };
+  }
+
+  /**
+   * Determine category based on compliance properties
+   */
+  private determineCategory(compliance: any): TimelineItem['category'] {
+    if (!compliance) return 'other';
+    
+    const level = compliance.level?.toLowerCase();
+    if (level === 'state') return 'state_compliance';
+    if (level === 'central') return 'compliance';
+    
+    // Check if it's platform-related
+    const name = compliance.name?.toLowerCase() || '';
+    if (name.includes('swiggy') || name.includes('zomato') || name.includes('amazon')) {
+      return 'platform';
+    }
+    
+    return 'compliance';
   }
 }
 

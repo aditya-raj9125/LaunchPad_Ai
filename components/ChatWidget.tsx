@@ -140,7 +140,6 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
   const [isTyping, setIsTyping] = useState(false);
   const [showLanguageMenu, setShowLanguageMenu] = useState(false);
   const [translatedMessages, setTranslatedMessages] = useState<Map<string, string>>(new Map());
-  const [translatedTitles, setTranslatedTitles] = useState<Map<string, string>>(new Map());
   const [isTranslatingMessages, setIsTranslatingMessages] = useState(false);
 
   // Translation hook
@@ -257,10 +256,7 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
     ...info,
   }));
 
-  // Get message IDs for dependency tracking
-  const messageIds = messages.map(m => m.id).join(',');
-
-  // Re-translate messages when language changes or new messages added
+  // Re-translate messages when language changes
   useEffect(() => {
     if (language === 'en' || messages.length === 0) {
       // Reset to original English text when English is selected
@@ -270,8 +266,7 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
 
     const translateMessages = async () => {
       setIsTranslatingMessages(true);
-      // Get bot messages that need translation (have originalText or need initial translation)
-      const botMessages = messages.filter(m => m.sender === 'bot');
+      const botMessages = messages.filter(m => m.sender === 'bot' && m.originalText);
       
       if (botMessages.length === 0) {
         setIsTranslatingMessages(false);
@@ -279,21 +274,15 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
       }
 
       try {
-        // Only translate messages not already in the translatedMessages map
-        const messagesToTranslate = botMessages.filter(m => !translatedMessages.has(m.id));
+        const textsToTranslate = botMessages.map(m => m.originalText || m.text);
+        const translations = await batchTranslate(textsToTranslate);
         
-        if (messagesToTranslate.length > 0) {
-          const textsToTranslate = messagesToTranslate.map(m => m.originalText || m.text);
-          const translations = await batchTranslate(textsToTranslate);
-          
-          setTranslatedMessages(prev => {
-            const newMap = new Map(prev);
-            messagesToTranslate.forEach((msg, index) => {
-              newMap.set(msg.id, translations[index]);
-            });
-            return newMap;
-          });
-        }
+        const newTranslatedMessages = new Map<string, string>();
+        botMessages.forEach((msg, index) => {
+          newTranslatedMessages.set(msg.id, translations[index]);
+        });
+        
+        setTranslatedMessages(newTranslatedMessages);
       } catch (error) {
         console.error('Failed to translate messages:', error);
       } finally {
@@ -302,52 +291,7 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
     };
 
     translateMessages();
-  }, [language, messageIds, batchTranslate]);
-
-  // Clear translated messages when language changes to force re-translation
-  useEffect(() => {
-    setTranslatedMessages(new Map());
-    setTranslatedTitles(new Map());
-  }, [language]);
-
-  // Translate chat history titles when language changes
-  useEffect(() => {
-    if (language === 'en' || chatHistory.length === 0) {
-      setTranslatedTitles(new Map());
-      return;
-    }
-
-    const translateTitles = async () => {
-      const titlesToTranslate = chatHistory.filter(chat => !translatedTitles.has(chat.id));
-      
-      if (titlesToTranslate.length === 0) return;
-
-      try {
-        const titles = titlesToTranslate.map(chat => chat.title);
-        const translations = await batchTranslate(titles);
-        
-        setTranslatedTitles(prev => {
-          const newMap = new Map(prev);
-          titlesToTranslate.forEach((chat, index) => {
-            newMap.set(chat.id, translations[index]);
-          });
-          return newMap;
-        });
-      } catch (error) {
-        console.error('Failed to translate chat titles:', error);
-      }
-    };
-
-    translateTitles();
-  }, [language, chatHistory.length, batchTranslate]);
-
-  // Get translated chat title
-  const getChatTitle = useCallback((chat: ChatSession): string => {
-    if (language === 'en') {
-      return chat.title;
-    }
-    return translatedTitles.get(chat.id) || chat.title;
-  }, [language, translatedTitles]);
+  }, [language, messages.length, batchTranslate]);
 
   // Get displayed text for a message (translated or original)
   const getMessageText = useCallback((message: Message): string => {
@@ -414,17 +358,14 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
   };
 
   // Update current session with new messages
-  // Store original English text for titles to enable re-translation
   const updateCurrentSession = (newMessages: Message[]) => {
     if (!currentSessionId) {
       // Create new session if none exists
       const firstUserMessage = newMessages.find(m => m.sender === 'user');
-      // Use originalText (English) if available, otherwise use text
-      const englishTitle = firstUserMessage?.originalText || firstUserMessage?.text || '';
-      const title = englishTitle.slice(0, 30) + (englishTitle.length > 30 ? '...' : '') || 'New Chat';
+      const title = firstUserMessage ? firstUserMessage.text.slice(0, 30) + (firstUserMessage.text.length > 30 ? '...' : '') : 'New Chat';
       const newSession: ChatSession = {
         id: Date.now().toString(),
-        title, // Store English title
+        title,
         messages: newMessages,
         createdAt: new Date(),
         updatedAt: new Date()
@@ -435,11 +376,10 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
       setChatHistory(prev => prev.map(session => {
         if (session.id === currentSessionId) {
           const firstUserMessage = newMessages.find(m => m.sender === 'user');
-          const englishTitle = firstUserMessage?.originalText || firstUserMessage?.text || '';
-          const title = englishTitle.slice(0, 30) + (englishTitle.length > 30 ? '...' : '') || session.title;
+          const title = firstUserMessage ? firstUserMessage.text.slice(0, 30) + (firstUserMessage.text.length > 30 ? '...' : '') : session.title;
           return {
             ...session,
-            title, // Store English title
+            title,
             messages: newMessages,
             updatedAt: new Date()
           };
@@ -506,12 +446,12 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
     setCustomerId(currentCustomerId);
   }, [session, status]);
 
-  const simulateBotResponse = async (userMessage: string, originalEnglish?: string) => {
+  const simulateBotResponse = async (userMessage: string) => {
     setIsTyping(true);
 
     try {
-      // Use provided English message or translate
-      const englishMessage = originalEnglish || (language !== 'en' ? await translateToEnglish(userMessage) : userMessage);
+      // Translate user message to English if needed
+      const englishMessage = language !== 'en' ? await translateToEnglish(userMessage) : userMessage;
       
       // Send message to REST API backend (always in English)
       const response = await fetch('http://localhost:5000/api/chat/simple', {
@@ -789,7 +729,7 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
             {/* Sidebar Content */}
             <div className={`flex flex-col h-full w-[280px] ${sidebarOpen ? 'opacity-100' : 'opacity-0'} transition-opacity duration-200`}>
               {/* Sidebar Header */}
-              <div className="p-4">
+              <div className="p-4 space-y-2">
                 <button
                   onClick={createNewSession}
                   className="w-full flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 rounded-xl text-white text-sm font-medium transition-all shadow-md hover:shadow-lg"
@@ -797,6 +737,15 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
                   <Plus className="w-5 h-5" />
                   {t('sidebar.newChat')}
                 </button>
+                
+                {/* Sync Dashboard Button */}
+                <a
+                  href="/dashboard"
+                  className="w-full flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-600 hover:to-purple-600 rounded-xl text-white text-sm font-medium transition-all shadow-md hover:shadow-lg"
+                >
+                  <TrendingUp className="w-5 h-5" />
+                  {t('sidebar.syncDashboard') || 'Sync Dashboard'}
+                </a>
               </div>
 
               {/* Chat History List */}
@@ -828,7 +777,7 @@ export default function ChatWidget({ isExpanded, onExpand, onCollapse, initialMe
                         }`}
                       >
                         <MessageSquare className={`w-4 h-4 flex-shrink-0 ${currentSessionId === chat.id ? 'text-emerald-500 dark:text-emerald-400' : 'text-gray-400 dark:text-gray-500'}`} />
-                        <span className="flex-1 text-sm truncate">{getChatTitle(chat)}</span>
+                        <span className="flex-1 text-sm truncate">{chat.title}</span>
                         <button
                           onClick={(e) => deleteSession(chat.id, e)}
                           className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-all"

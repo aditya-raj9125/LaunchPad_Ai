@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { translate } from '@vitalets/google-translate-api';
 import logger from '../utils/logger';
+import llmProvider from '../utils/llmProvider';
 
 // Supported Indian languages + English
 export const SUPPORTED_LANGUAGES = {
@@ -23,6 +24,15 @@ const translationCache = new Map<string, Map<string, string>>();
 
 // Flag to use free API vs Google Cloud API
 const USE_FREE_API = !process.env.GOOGLE_TRANSLATE_API_KEY;
+
+// Rate limiting state
+let lastRequestTime = 0;
+const MIN_REQUEST_INTERVAL = 500; // Minimum 500ms between requests
+let consecutiveErrors = 0;
+const MAX_CONSECUTIVE_ERRORS = 3;
+
+// Helper function for delay
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // Generate cache key
 function getCacheKey(text: string, targetLang: string): string {
@@ -105,7 +115,49 @@ interface BatchTranslationResult {
 }
 
 /**
- * Translate using free @vitalets/google-translate-api library
+ * Translate using LLM as fallback when Google API is rate limited
+ */
+async function translateWithLLM(
+  text: string,
+  targetLang: string,
+  sourceLang: string = 'en'
+): Promise<TranslationResult> {
+  try {
+    const langNames: Record<string, string> = {
+      en: 'English', hi: 'Hindi', bn: 'Bengali', ta: 'Tamil',
+      te: 'Telugu', mr: 'Marathi', gu: 'Gujarati', kn: 'Kannada',
+      ml: 'Malayalam', pa: 'Punjabi'
+    };
+
+    const targetLangName = langNames[targetLang] || targetLang;
+    const sourceLangName = langNames[sourceLang] || sourceLang;
+
+    const prompt = `Translate the following text from ${sourceLangName} to ${targetLangName}. 
+Only provide the translation, nothing else. Do not add any explanations or notes.
+
+Text to translate:
+${text}`;
+
+    const response = await llmProvider.generateText(prompt, 
+      'You are a professional translator. Translate accurately while preserving the original meaning and tone.', 
+      { temperature: 0.3, max_tokens: 1000 }
+    );
+
+    const translatedText = response.content.trim();
+    logger.debug(`[LLM] Translated to ${targetLang}: "${text.substring(0, 30)}..." -> "${translatedText.substring(0, 30)}..."`);
+
+    return {
+      translatedText,
+      detectedSourceLanguage: sourceLang,
+    };
+  } catch (error: any) {
+    logger.error('LLM translation error:', error.message);
+    return { translatedText: text };
+  }
+}
+
+/**
+ * Translate using free @vitalets/google-translate-api library with rate limiting
  */
 async function translateWithFreeAPI(
   text: string,
@@ -113,6 +165,25 @@ async function translateWithFreeAPI(
   sourceLang?: string
 ): Promise<TranslationResult> {
   try {
+    // Rate limiting - wait if needed
+    const now = Date.now();
+    const timeSinceLastRequest = now - lastRequestTime;
+    if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
+      await delay(MIN_REQUEST_INTERVAL - timeSinceLastRequest);
+    }
+    lastRequestTime = Date.now();
+
+    // If we've had too many consecutive errors, use LLM fallback
+    if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+      logger.warn('Too many translation API errors, using LLM fallback');
+      const result = await translateWithLLM(text, targetLang, sourceLang || 'en');
+      // Reset error count after successful LLM translation
+      if (result.translatedText !== text) {
+        consecutiveErrors = Math.max(0, consecutiveErrors - 1);
+      }
+      return result;
+    }
+
     const { cleanText, preservables } = extractPreservables(text);
     
     const result = await translate(cleanText, {
@@ -122,6 +193,9 @@ async function translateWithFreeAPI(
 
     const finalText = restorePreservables(result.text, preservables);
     
+    // Reset error counter on success
+    consecutiveErrors = 0;
+    
     logger.debug(`[Free API] Translated to ${targetLang}: "${text.substring(0, 30)}..." -> "${finalText.substring(0, 30)}..."`);
     
     return {
@@ -129,8 +203,23 @@ async function translateWithFreeAPI(
       detectedSourceLanguage: result.raw?.src,
     };
   } catch (error: any) {
-    logger.error('Free translation API error:', error.message);
-    return { translatedText: text };
+    const errorMessage = typeof error.message === 'string' ? error.message : String(error);
+    
+    // Check if it's a rate limit error
+    if (errorMessage.includes('Too Many Requests') || errorMessage.includes('429') || error.code === 'ECONNRESET') {
+      consecutiveErrors++;
+      logger.warn(`Translation API rate limited (error ${consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS}), using LLM fallback`);
+      
+      // Wait before LLM fallback
+      await delay(1000);
+      return translateWithLLM(text, targetLang, sourceLang || 'en');
+    }
+    
+    logger.error('Free translation API error:', errorMessage.substring(0, 100));
+    consecutiveErrors++;
+    
+    // Try LLM as fallback
+    return translateWithLLM(text, targetLang, sourceLang || 'en');
   }
 }
 
